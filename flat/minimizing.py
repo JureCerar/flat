@@ -90,6 +90,39 @@ def randomize_coords_if_collapsed(selection, state=-1, fancy=True, _self=cmd):
 
 
 @cmd.extend
+def bumps(selection="(all)", object="bumps", *, quiet=1, _self=cmd):
+    """
+    DESCRIPTION
+        Visualize VDW clashes
+    USAGE
+        show_bumps [selection [, name ]]
+    ARGUMENTS
+        selection : str, optional
+            Atom selection. 
+        object : str, default = 'bump_check'
+            Name of object to create.
+    RETURNS
+        : list
+            List with VDW strain of each state.
+    SOURCE
+        From pymolwiki (c) 2011 Thomas Holder
+    """
+    _self.delete(object)
+    _self.create(object, selection, zoom=0)
+    _self.set("sculpt_vdw_vis_mode", 1, object)
+    _self.set("sculpt_field_mask", 0x020, object)  # cSculptVDW
+    strains = list()
+    for state in range(1, _self.count_states(object) + 1):
+        _self.sculpt_activate(object, state)
+        strain = _self.sculpt_iterate(object, state, cycles=0)
+        strains.append(strain)
+        if not int(quiet):
+            print(f"VDW Strain in state {state}: {strain:.2f}")
+    _self.show_as("cgo", object)
+    return strains
+
+
+@cmd.extend
 def minimize_ob(selection="enabled", state=-1, ff="UFF", nsteps=500,
                 conv=0.0001, cutoff=0, cut_vdw=6.0, cut_elec=8.0,
                 name="", quiet=1, *, _self=cmd):
@@ -320,6 +353,7 @@ def minimize_mm(selection="enabled", state=-1, ff="amber14-all.xml", nsteps=500,
 
 # Autocomplete
 cmd.auto_arg[0].update({
+    "bumps": cmd.auto_arg[0]["zoom"],
     "minimize_ob": cmd.auto_arg[0]["zoom"],
     "minimize_rdkit": cmd.auto_arg[0]["zoom"],
     "minimize_mm": cmd.auto_arg[0]["zoom"],
