@@ -131,41 +131,50 @@ def sidechain_centers(selection="all", object="sidechain_centers", method="bahar
     """
     from pymol.chempy import Atom, cpv, models
 
-    atmap = dict()
-    if method in ["bahar1996", "1", 1]:
-        modelAll = _self.get_model("(%s) and resn %s" % (
-            selection, "+".join(_SIDECHAIN_CENTER_ATOMS)))
-        for at in modelAll.atom:
-            if at.name in _SIDECHAIN_CENTER_ATOMS[at.resn]:
-                atmap.setdefault(
-                    (at.segi, at.chain, at.resn, at.resi), []).append(at)
-    elif method in ["centroid", "2", 2]:
-        modelAll = _self.get_model(
-            "(%s) and polymer and not (hydro or name C+N+O)" % selection)
-        for at in modelAll.atom:
-            atmap.setdefault(
-                (at.segi, at.chain, at.resn, at.resi), []).append(at)
-    else:
-        raise CmdException("unknown method: {}".format(method))
-
-    model = models.Indexed()
-    for centeratoms in atmap.values():
-        center = cpv.get_null()
-        for at in centeratoms:
-            center = cpv.add(center, at.coord)
-        center = cpv.scale(center, 1. / len(centeratoms))
-        atom = Atom()
-        atom.coord = center
-        atom.index = model.nAtom + 1
-        atom.name = name
-        for key in ["segi", "chain", "resi_number", "resi", "resn", "hetatm", "ss", "b",]:
-            setattr(atom, key, getattr(at, key))
-        model.add_atom(atom)
-    model.update_index()
+    # Remove existing object
     if object in _self.get_object_list():
         _self.delete(object)
-    _self.load_model(model, object)
-    return model
+
+    res_names = "+".join(_SIDECHAIN_CENTER_ATOMS)
+
+    for state in range(1, _self.count_states(selection) + 1):
+        # Get atom map
+        atmap = dict()
+        if method in ["bahar1996", "1", 1]:
+            modelAll = _self.get_model(f"({selection}) and resn {res_names}", state=state)
+            for at in modelAll.atom:
+                if at.name in _SIDECHAIN_CENTER_ATOMS[at.resn]:
+                    atmap.setdefault((at.segi, at.chain, at.resn, at.resi), []).append(at)
+        elif method in ["centroid", "2", 2]:
+            modelAll = _self.get_model(f"({selection}) and polymer "
+                                       "and not (hydro or name C+N+O)")
+            for at in modelAll.atom:
+                atmap.setdefault(
+                    (at.segi, at.chain, at.resn, at.resi), []).append(at)
+        else:
+            raise CmdException("unknown method: {}".format(method))
+
+        # Create a model
+        model = models.Indexed()
+        for centeratoms in atmap.values():
+            center = cpv.get_null()
+            for at in centeratoms:
+                center = cpv.add(center, at.coord)
+            center = cpv.scale(center, 1. / len(centeratoms))
+            atom = Atom()
+            atom.coord = center
+            atom.index = model.nAtom + 1
+            atom.name = name
+            for key in ["segi", "chain", "resi_number", "resi", "resn", "hetatm", "ss", "b",]:
+                setattr(atom, key, getattr(at, key))
+            model.add_atom(atom)
+        model.update_index()
+
+        # Load model to object
+        _self.load_model(model, object, state=state, zoom=0)
+
+    # Visualize
+    _self.show_as("nonbonded", object)
 
 
 @cmd.extend
@@ -183,42 +192,50 @@ def aromatic_centers(selection="all", object="aromatic_centers", name="PS1", *, 
             Name of object to create.
         name : str, default = 'PS1'
             Atom name of created pseudo-atoms.
-    RETURNS
-        : chempy.model
-            Returns molecular model for aromatic centers.
+    SOURCE
+        From PSICO (c) 2010-2012 Thomas Holder
     """
     from pymol.chempy import Atom, cpv, models
 
-    atmap = dict()
-
     res_names = "+".join(_AROMATIC_CENTER_ATOMS)
-    modelAll = _self.get_model(f"({selection}) and resn {res_names}")
-    for at in modelAll.atom:
-        if at.name in _AROMATIC_CENTER_ATOMS[at.resn]:
-            atmap.setdefault((at.segi, at.chain, at.resn, at.resi), []).append(at)
 
-    model = models.Indexed()
-    for aromatic_atoms in atmap.values():
-        center = cpv.get_null()
-        for at in aromatic_atoms:
-            center = cpv.add(center, at.coord)
-        center = cpv.scale(center, 1. / len(aromatic_atoms))
-        atom = Atom()
-        atom.coord = center
-        atom.index = model.nAtom + 1
-        atom.name = name
-        for key in ["segi", "chain", "resi_number", "resi", "resn", "hetatm", "ss", "b",]:
-            setattr(atom, key, getattr(at, key))
-        model.add_atom(atom)
-    model.update_index()
+    # Remove existing object
     if object in _self.get_object_list():
         _self.delete(object)
-    _self.load_model(model, object)
-    return model
+
+    for state in range(1, _self.count_states(selection) + 1):
+        # Get atom map
+        atmap = dict()
+        modelAll = _self.get_model(f"({selection}) and resn {res_names}", state=state)
+        for at in modelAll.atom:
+            if at.name in _AROMATIC_CENTER_ATOMS[at.resn]:
+                atmap.setdefault((at.segi, at.chain, at.resn, at.resi), []).append(at)
+
+        # Create a model
+        model = models.Indexed()
+        for aromatic_atoms in atmap.values():
+            center = cpv.get_null()
+            for at in aromatic_atoms:
+                center = cpv.add(center, at.coord)
+            center = cpv.scale(center, 1. / len(aromatic_atoms))
+            atom = Atom()
+            atom.coord = center
+            atom.index = model.nAtom + 1
+            atom.name = name
+            for key in ["segi", "chain", "resi_number", "resi", "resn", "hetatm", "ss", "b",]:
+                setattr(atom, key, getattr(at, key))
+            model.add_atom(atom)
+        model.update_index()
+
+        # Load model to object
+        _self.load_model(model, object, state=state, zoom=0)
+
+    # Visualize
+    _self.show_as("nonbonded", object)
 
 
 @cmd.extend
-def com(selection="all", name="COM", *, _self=cmd):
+def com(selection="all", name="com", *, _self=cmd):
     """
     DESCRIPTION
         Calculates the center of mass. Considers atom mass and occupancy.
@@ -227,14 +244,19 @@ def com(selection="all", name="COM", *, _self=cmd):
     ARGUMENTS
         selection : str, optional
             Atom selection. 
-        name : str, default = 'COM'
+        name : str, default = 'com'
             Name of object to create.
     """
     if not name:
-        name = _self.get_unused_name("COM")
-    for i in range(_self.count_states(selection)):
-        x, y, z = _self.centerofmass(selection, state=i+1)
-        _self.pseudoatom(name, pos=[x, y, z], state=i+1)
+        name = _self.get_unused_name("com")
+
+    for state in range(1, _self.count_states(selection) + 1):
+        _self.pseudoatom(
+            name,
+            pos=_self.centerofmass(selection, state=state),
+            state=state,
+        )
+
     _self.show("nonbonded", name)
 
 
