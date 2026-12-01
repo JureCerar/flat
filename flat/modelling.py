@@ -428,38 +428,58 @@ def sculpt_homolog(mobile, target, state=1, cycles=1_000, fix="restrain", *, qui
 
 
 @cmd.extend
-def sbond(atom1="(pk1)", atom2="(pk2)", length=2.0, state=1, cycles=1_000, *, _self=cmd):
+def sbond(atom1="(pk1)", atom2="(pk2)", length=2.0, mode="center", state=1, cycles=1_000, *, _self=cmd):
     """
     DESCRIPTION
         Bond two selected atoms and relax the structure. Use the `PkAt` mouse action
         (typically, :kbd:`Ctrl` + :kbd:`middle-click`).
+
+        Bond lengths:
+            C-H 1.09   O-H 0.96   N-H 1.02   S-H 1.34
+            C-C 1.53   C-O 1.42   C-N 1.46   C-S 1.82
+            C=C 1.34   C=O 1.21   C=N 1.21   S-S 2.05
+ 
     USAGE 
-        sbond [ atom1 [, atom2 [, length [, state, [, cycles ]]]]]
+        sbond [ atom1 [, atom2 [, length [, mode [, state, [, cycles ]]]]]]
     ARGUMENTS
         atom1, atom2 : str, default = '(pk1)', '(pk2)'
             Atom selection to bond.
         length : float, default = 2.0
             Bond length in Angstroms.
+        mode : str, default = 'center'
+            Bonding mode: `center` (bond is centered between atoms)
+            or `reference` (bond is created from pk1 or pk2).
         state : int, default = 1
             Selected state.
         cycles : int, default = 1000
             Number of sculpt iterations.   
     """
     length = float(length)
+    mode = str(mode)
     # Get atoms positions
-    xyz_1 = _self.get_coords(atom1, state)
-    xyz_2 = _self.get_coords(atom2, state)
-    if xyz_1.size != 3 or xyz_2.size != 3:
+    xyz1 = _self.get_coords(atom1, state)
+    xyz2 = _self.get_coords(atom2, state)
+    if xyz1.size != 3 or xyz2.size != 3:
         raise CmdException("Invalid selection")
     # Calculate new coordinates
-    c = (xyz_1 + xyz_2) / 2
-    v = (xyz_2 - xyz_1)
-    v /= np.linalg.norm(v)
+    if mode.lower() == "center":
+        vec = (xyz2 - xyz1)
+        vec /= np.linalg.norm(vec)
+        center = (xyz1 + xyz2) / 2
+        new_xyz1 = center - length / 2 * vec
+        new_xyz2 = center + length / 2 * vec
+    elif mode.lower() == "reference":
+        vec = (xyz2 - xyz1)
+        vec /= np.linalg.norm(vec)
+        new_xyz1 = xyz1
+        new_xyz2 = xyz1 + length * vec
+    else:
+        raise CmdException(f"Invalid mode: {mode!r}")  
     # Update coordinates and minimize object with sculpting
     (object, ) = _self.get_object_list(f"{atom1}|{atom2}")
     _self.sculpt_activate(object, state)
-    _self.load_coords(c - length / 2 * v, atom1, state)
-    _self.load_coords(c + length / 2 * v, atom2, state)
+    _self.load_coords(new_xyz1, atom1, state)
+    _self.load_coords(new_xyz2, atom2, state)
     _self.flag("fix", f"{atom1} or {atom2}", "set")
     _self.sculpt_iterate(object, state, cycles)
     _self.flag("fix", f"{atom1} or {atom2}", "clear")

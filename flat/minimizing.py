@@ -16,7 +16,7 @@
 """
 :mod:`flat.minimizing`
 ======================
-Module for relaxing andminimizing molecular objects.
+Module for relaxing and minimizing molecular objects.
 """
 
 from pymol import cmd, CmdException
@@ -95,11 +95,11 @@ def bumps(selection="(all)", object="bumps", *, quiet=1, _self=cmd):
     DESCRIPTION
         Visualize VDW clashes
     USAGE
-        show_bumps [selection [, name ]]
+        bumps [ selection [, name ]]
     ARGUMENTS
         selection : str, optional
             Atom selection. 
-        object : str, default = 'bump_check'
+        object : str, default = 'bumps'
             Name of object to create.
     RETURNS
         : list

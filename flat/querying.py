@@ -38,20 +38,22 @@ def count(selection="all", *, _self=cmd):
     model = _self.get_model(f"({selection})")
     if not model.atom:
         raise CmdException("Empty selection!")
-    # Get properties: mass, num. atoms and residues
+    # Get chains, residues, atoms, and mass
     mass = model.get_mass()
+    n_chains = len(_self.get_chains(selection))
     n_residues = len(model.get_residues())
     n_atoms = model.nAtom
     # Print out info
-    print(f"Atom(s): {n_atoms}")
+    print(f"Chain(s): {n_chains}")
     print(f"Residue(s): {n_residues}")
+    print(f"Atom(s): {n_atoms}")
     if mass < 1e3:
         print(f"Mass: {mass:.3f} Da")
     elif mass < 1e6:
         print(f"Mass: {mass/1e3:.3f} kDa")
     else:
         print(f"Mass: {mass/1e6:.3f} MDa")
-    return (n_atoms, n_residues, mass)
+    return (n_chains, n_residues, n_atoms, mass)
 
 
 @cmd.extend
